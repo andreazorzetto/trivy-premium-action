@@ -5,7 +5,7 @@
 
 A [GitHub Action](https://github.com/features/actions) that scans container
 images with the [Aqua Security](https://www.aquasec.com/) scanner (Trivy
-Premium) and reports the results to Aqua SaaS.
+Premium) and reports the results to Aqua SaaS or to a self-hosted Aqua server.
 
 > **Status:** maintained by an Aqua Security solution architect. It is not an
 > officially supported Aqua product. Use [issues](../../issues) for bugs and
@@ -28,7 +28,7 @@ Premium) and reports the results to Aqua SaaS.
 1. Logs in to `registry.aquasec.com` and pulls the scanner image.
 2. Scans one container image, either from the local Docker daemon or through a
    registry integration configured in Aqua.
-3. Sends the result to your Aqua SaaS tenant, where Image Assurance Policies
+3. Sends the result to your Aqua tenant or server, where Image Assurance Policies
    are evaluated. The step fails when the scanner reports a failure, for
    example a non-compliant image.
 4. Prints the text report in the job log and optionally writes a JSON, SARIF or
@@ -55,7 +55,8 @@ Premium) and reports the results to Aqua SaaS.
 ## Requirements
 
 * A Linux runner with Docker (`ubuntu-latest` works).
-* An Aqua SaaS tenant and a scanner token.
+* An Aqua SaaS tenant and a scanner token, or a self-hosted Aqua server and a
+  user with the Scanner role (see [Self-hosted Aqua](#self-hosted-aqua)).
 * Credentials for `registry.aquasec.com`.
 
 Store the credentials as repository or organisation secrets:
@@ -93,8 +94,10 @@ Regional endpoints:
 |-------|----------|---------|-------------|
 | `aqua-registry-username` | Yes | | Username for the scanner registry |
 | `aqua-registry-password` | Yes | | Password for the scanner registry |
-| `aqua-token` | Yes | | Scanner token for Aqua SaaS |
-| `aqua-server` | No | `https://console.cloud.aquasec.com` | Aqua SaaS platform URL |
+| `aqua-server` | No | `https://console.cloud.aquasec.com` | Aqua SaaS platform URL, or the URL of a self-hosted Aqua server |
+| `aqua-token` | SaaS | | Scanner token for Aqua SaaS |
+| `aqua-username` | Self-hosted | | User with the Scanner role. Use with `aqua-password` instead of `aqua-token` |
+| `aqua-password` | Self-hosted | | Password of that user |
 
 ### Scanner image
 
@@ -209,11 +212,38 @@ assurance policy. Any other scanner flag can be passed the same way.
     scanner-args: --checkonly --layer-vulnerabilities
 ```
 
+### Self-hosted Aqua
+
+A self-hosted Aqua server authenticates the scanner with a username and
+password instead of a token. Use a scanner tag that matches your server
+version.
+
+```yaml
+- uses: andreazorzetto/trivy-premium-action@v2
+  with:
+    aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
+    aqua-registry-password: ${{ secrets.AQUA_REGISTRY_PASSWORD }}
+    aqua-server: https://aqua.example.com:8080
+    aqua-username: ${{ secrets.AQUA_USERNAME }}
+    aqua-password: ${{ secrets.AQUA_PASSWORD }}
+    scanner-version: '2022.4' # the scanner tag for your server version
+    scan-ref: my-app:${{ github.sha }}
+```
+
+* The runner must reach the Aqua server, so a server on a private network
+  needs a self-hosted runner.
+* If the server certificate is not trusted by the scanner image, either add
+  `scanner-args: --no-verify` to skip TLS verification, or build a scanner
+  image that includes your certificate authority and set `scanner-image`.
+* This mode was verified by hand against a self-hosted server with a
+  self-signed certificate, using `--no-verify`. The automated end-to-end tests
+  of this repository run against Aqua SaaS only.
+
 A complete workflow is in [examples/workflow.yml](examples/workflow.yml).
 
 ## Security
 
-This action handles an Aqua scanner token and registry credentials, so treat
+This action handles Aqua scanner credentials and registry credentials, so treat
 it like any other privileged dependency.
 
 * **Pin the action to a commit.** Tags can be moved; a commit SHA cannot. Take
@@ -230,8 +260,9 @@ it like any other privileged dependency.
   It is not mounted when `scan-local` is `false`.
 * **Workspace.** The workspace is mounted read-write into the scanner
   container so that it can write the report.
-* **Token.** The scanner token is passed to the scanner as a command-line
-  argument and is visible to other processes on the runner while the scan
+* **Token and password.** The scanner token, or the username and password
+  for a self-hosted server, are passed to the scanner as command-line
+  arguments and are visible to other processes on the runner while the scan
   runs. Prefer ephemeral runners.
 * **Registry credentials** are removed with `docker logout` when the action
   ends, whether the scan passed or failed.

@@ -15,12 +15,21 @@ inputs:
     description: 'Password for the registry that hosts the scanner image (registry.aquasec.com)'
     required: true
   aqua-server:
-    description: 'Aqua SaaS platform URL (e.g., https://eu-1.console.cloud.aquasec.com)'
+    description: 'Aqua platform URL: the Aqua SaaS URL for your region (e.g., https://eu-1.console.cloud.aquasec.com) or the URL of a self-hosted Aqua server'
     required: false
     default: 'https://console.cloud.aquasec.com'
   aqua-token:
-    description: 'Scanner token for Aqua SaaS authentication'
-    required: true
+    description: 'Scanner token for Aqua SaaS authentication. Set this, or aqua-username with aqua-password'
+    required: false
+    default: ''
+  aqua-username:
+    description: 'Self-hosted Aqua only: username of a user with the Scanner role. Use with aqua-password instead of aqua-token'
+    required: false
+    default: ''
+  aqua-password:
+    description: 'Self-hosted Aqua only: password of the aqua-username user'
+    required: false
+    default: ''
 
   # Scanner image
   scanner-version:
@@ -100,6 +109,8 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         AQUA_SERVER: ${{ inputs.aqua-server }}
         AQUA_TOKEN: ${{ inputs.aqua-token }}
+        AQUA_USERNAME: ${{ inputs.aqua-username }}
+        AQUA_PASSWORD: ${{ inputs.aqua-password }}
         SCANNER_VERSION: ${{ inputs.scanner-version }}
         SCANNER_IMAGE: ${{ inputs.scanner-image }}
         SCANNER_ARGS: ${{ inputs.scanner-args }}

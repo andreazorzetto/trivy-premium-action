@@ -5,7 +5,7 @@ Guidance for AI coding agents, and for humans, working in this repository.
 ## What this is
 
 A composite GitHub Action that scans a container image with the Aqua scanner
-image (Trivy Premium) against Aqua SaaS. There is no build step: `action.yaml`
+image (Trivy Premium) against Aqua SaaS or a self-hosted Aqua server. There is no build step: `action.yaml`
 and `entrypoint.sh` are the product, and users consume them straight from a git
 ref.
 
@@ -31,7 +31,8 @@ Scanner" step, and `entrypoint.sh` turns it into a scanner flag.
 | Input | Env var | Scanner flag |
 | --- | --- | --- |
 | `aqua-server` | `AQUA_SERVER` | `-H` |
-| `aqua-token` | `AQUA_TOKEN` | `-A` |
+| `aqua-token` | `AQUA_TOKEN` | `-A` (Aqua SaaS) |
+| `aqua-username`, `aqua-password` | `AQUA_USERNAME`, `AQUA_PASSWORD` | `-U`, `-P` (self-hosted, instead of `-A`) |
 | `scanner-version` | `SCANNER_VERSION` | image tag |
 | `scanner-image` | `SCANNER_IMAGE` | whole image reference |
 | `scan-local` | `SCAN_LOCAL` | `--local` directly before the image, and the Docker socket mount |
@@ -83,7 +84,8 @@ cat "$DOCKER_STUB_LOG"
 
 - Never put `${{ inputs.* }}` or `${{ secrets.* }}` inside a `run:` script.
   Map them to `env:` and use shell variables.
-- Never print the assembled docker command. It contains the scanner token.
+- Never print the assembled docker command. It contains the scanner token or
+  password.
 - Build the command as a bash array and quote every expansion.
 - Validate inputs before the first docker call, and fail with `die`.
 - Reference third-party actions by full commit SHA with the version in a
@@ -109,8 +111,9 @@ defaults needs a new major version.
 ## Limits
 
 - Container images only.
-- Aqua SaaS with a scanner token only. No username and password
-  authentication for the platform.
+- Aqua SaaS with a scanner token, or self-hosted Aqua with a username and
+  password. The self-hosted mode has unit tests and was verified by hand; the
+  end-to-end job runs against Aqua SaaS only.
 - Linux runners with Docker.
 - SARIF upload needs `security-events: write` on the calling job and code
   scanning available on the repository.
