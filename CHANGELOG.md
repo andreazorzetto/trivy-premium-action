@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-29
+
+### Added
+
+- Self-hosted Aqua: `aqua-username` and `aqua-password` inputs authenticate
+  the scanner with a user that has the Scanner role, instead of `aqua-token`.
+  Set one method or the other. This mode is covered by unit tests and has not
+  been run in the end-to-end tests, which use Aqua SaaS.
+
 ## [2.0.0] - 2026-12-29
 
 First release.
@@ -41,4 +50,5 @@ First release.
   `scan-local` is `true`.
 - Third-party actions are pinned to commit SHAs.
 
+[2.1.0]: https://github.com/andreazorzetto/trivy-premium-action/releases/tag/v2.1.0
 [2.0.0]: https://github.com/andreazorzetto/trivy-premium-action/releases/tag/v2.0.0

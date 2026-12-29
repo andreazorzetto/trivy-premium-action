@@ -36,7 +36,22 @@ resolve_report() {
 ################################################################################
 
 [ -n "${AQUA_SERVER:-}" ] || die "Input 'aqua-server' is required"
-[ -n "${AQUA_TOKEN:-}" ] || die "Input 'aqua-token' is required"
+
+# Aqua SaaS authenticates the scanner with a token. A self-hosted Aqua server
+# authenticates it with the username and password of a user with the Scanner role.
+if [ -n "${AQUA_TOKEN:-}" ]; then
+  if [ -n "${AQUA_USERNAME:-}" ] || [ -n "${AQUA_PASSWORD:-}" ]; then
+    die "Set either 'aqua-token' or 'aqua-username' with 'aqua-password', not both"
+  fi
+  auth_args=(-A "${AQUA_TOKEN}")
+elif [ -n "${AQUA_USERNAME:-}" ] && [ -n "${AQUA_PASSWORD:-}" ]; then
+  auth_args=(-U "${AQUA_USERNAME}" -P "${AQUA_PASSWORD}")
+elif [ -n "${AQUA_USERNAME:-}" ] || [ -n "${AQUA_PASSWORD:-}" ]; then
+  die "Inputs 'aqua-username' and 'aqua-password' must be set together"
+else
+  die "Set 'aqua-token' (Aqua SaaS) or 'aqua-username' with 'aqua-password' (self-hosted)"
+fi
+
 [ -n "${GITHUB_WORKSPACE:-}" ] || die "GITHUB_WORKSPACE is not set"
 workspace="${GITHUB_WORKSPACE%/}"
 
@@ -88,7 +103,7 @@ fi
 docker_cmd+=(-v "${workspace}:${workspace}" -w "${workspace}")
 
 docker_cmd+=("${scanner_image}" scan)
-docker_cmd+=(-H "${AQUA_SERVER}" -A "${AQUA_TOKEN}")
+docker_cmd+=(-H "${AQUA_SERVER}" "${auth_args[@]}")
 
 if [ -n "${IMAGE_REGISTRY_INTEGRATION:-}" ]; then
   docker_cmd+=(--registry "${IMAGE_REGISTRY_INTEGRATION}")
@@ -132,5 +147,5 @@ if [ -n "$report" ]; then
 fi
 echo "Running Aqua Scanner..."
 
-# The command line is never printed: it contains the scanner token.
+# The command line is never printed: it contains the scanner credentials.
 exec "${docker_cmd[@]}"

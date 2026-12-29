@@ -15,7 +15,7 @@ setup() {
   export AQUA_SERVER="https://aqua.example.test"
   export AQUA_TOKEN="unit-test-token"
   export INPUT_SCAN_REF="my-app:1.2.3"
-  unset SCANNER_VERSION SCANNER_IMAGE SCANNER_ARGS IMAGE_REGISTRY_INTEGRATION \
+  unset AQUA_USERNAME AQUA_PASSWORD SCANNER_VERSION SCANNER_IMAGE SCANNER_ARGS IMAGE_REGISTRY_INTEGRATION \
     REGISTER_COMPLIANT SCAN_LOCAL INPUT_FORMAT INPUT_OUTPUT DOCKER_SOCKET DOCKER_STUB_EXIT
 }
 
@@ -186,7 +186,7 @@ lacks_text() {
 @test "a missing token is rejected" {
   AQUA_TOKEN="" run "${REPO_ROOT}/entrypoint.sh"
   [ "$status" -eq 2 ]
-  [[ "$output" == *"'aqua-token' is required"* ]]
+  [[ "$output" == *"Set 'aqua-token'"* ]]
 }
 
 @test "scanner-args are appended before the scan target" {
@@ -204,4 +204,32 @@ lacks_text() {
   IMAGE_REGISTRY_INTEGRATION='My "Registry" $(id) `id`' run "${REPO_ROOT}/entrypoint.sh"
   [ "$status" -eq 0 ]
   has_arg 'My "Registry" $(id) `id`'
+}
+
+@test "self-hosted: username and password replace the token" {
+  AQUA_TOKEN="" AQUA_USERNAME="scanner" AQUA_PASSWORD='p@ss w0rd' run "${REPO_ROOT}/entrypoint.sh"
+  [ "$status" -eq 0 ]
+  [[ "$(docker_args)" == *" scan -H https://aqua.example.test -U scanner -P p@ss w0rd --text "* ]]
+  has_arg 'p@ss w0rd'
+  lacks_arg "-A"
+}
+
+@test "self-hosted: a token together with a username is rejected" {
+  AQUA_USERNAME="scanner" AQUA_PASSWORD="secret" run "${REPO_ROOT}/entrypoint.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"not both"* ]]
+  [ ! -s "${DOCKER_STUB_LOG}" ]
+}
+
+@test "self-hosted: a username without a password is rejected" {
+  AQUA_TOKEN="" AQUA_USERNAME="scanner" run "${REPO_ROOT}/entrypoint.sh"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"must be set together"* ]]
+  [ ! -s "${DOCKER_STUB_LOG}" ]
+}
+
+@test "self-hosted: the password is never printed" {
+  AQUA_TOKEN="" AQUA_USERNAME="scanner" AQUA_PASSWORD="hunter2-secret" run "${REPO_ROOT}/entrypoint.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"hunter2-secret"* ]]
 }
