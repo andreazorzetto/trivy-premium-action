@@ -46,7 +46,7 @@ scan_ref="${INPUT_SCAN_REF:-}"
 
 scanner_image="${SCANNER_IMAGE:-}"
 if [ -z "$scanner_image" ]; then
-  scanner_image="registry.aquasec.com/scanner:${SCANNER_VERSION:-saas-latest}"
+  scanner_image="registry.aquasec.com/scanner:${SCANNER_VERSION:-latest-saas}"
 fi
 [[ "$scanner_image" =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]] ||
   die "Scanner image reference is not valid: '${scanner_image}'"
@@ -90,9 +90,6 @@ docker_cmd+=(-v "${workspace}:${workspace}" -w "${workspace}")
 docker_cmd+=("${scanner_image}" scan)
 docker_cmd+=(-H "${AQUA_SERVER}" -A "${AQUA_TOKEN}")
 
-if [ "$scan_local" = "true" ]; then
-  docker_cmd+=(--local)
-fi
 if [ -n "${IMAGE_REGISTRY_INTEGRATION:-}" ]; then
   docker_cmd+=(--registry "${IMAGE_REGISTRY_INTEGRATION}")
 fi
@@ -113,6 +110,11 @@ if [ "${#extra_args[@]}" -gt 0 ]; then
   docker_cmd+=("${extra_args[@]}")
 fi
 
+# The scanner documents --local as taking the image name, so the flag goes
+# directly in front of the scan target.
+if [ "$scan_local" = "true" ]; then
+  docker_cmd+=(--local)
+fi
 docker_cmd+=("${scan_ref}")
 
 ################################################################################

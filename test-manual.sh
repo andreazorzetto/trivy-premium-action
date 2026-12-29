@@ -76,7 +76,7 @@ echo "======================================"
 # Export required environment variables
 export AQUA_SERVER
 export AQUA_TOKEN
-export SCANNER_VERSION="saas-latest"
+export SCANNER_VERSION="latest-saas"
 export INPUT_SCAN_REF="$TEST_IMAGE"
 export INPUT_FORMAT="table"
 GITHUB_WORKSPACE="$(pwd)"

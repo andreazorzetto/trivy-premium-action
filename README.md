@@ -67,6 +67,15 @@ Store the credentials as repository or organisation secrets:
 | `AQUA_SERVER` | Aqua SaaS platform URL for your region | `https://eu-1.console.cloud.aquasec.com` |
 | `AQUA_TOKEN` | Scanner token from the Aqua Console | |
 
+`AQUA_SERVER` depends on how scanners are set up in your tenant. Take the URL
+and the token from the scanner deployment command in the Aqua Console.
+
+* **Scanner Groups enabled:** use the regional URL from the table below, with
+  the token of a CI/CD scanner group (Administration > Scanner Groups).
+* **Scanner Groups not enabled:** use your environment URL,
+  `https://<ENVIRONMENT_ID>.cloud.aquasec.com`, with the token of a scanner
+  (Administration > Scanners).
+
 Regional endpoints:
 
 | Region | URL |
@@ -91,7 +100,7 @@ Regional endpoints:
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `scanner-version` | `saas-latest` | Tag of `registry.aquasec.com/scanner` to run, for example `2510.5.12` |
+| `scanner-version` | `latest-saas` | Tag of `registry.aquasec.com/scanner` to run, for example `2510.5.12` |
 | `scanner-image` | | Full image reference. Overrides `scanner-version`. Use it to pin by digest or to pull from a mirror |
 | `scanner-registry` | `registry.aquasec.com` | Registry to log in to before pulling the scanner image |
 
@@ -103,7 +112,7 @@ Regional endpoints:
 | `scan-local` | No | `true` | Scan an image from the local Docker daemon. Set to `false` to scan through a registry integration |
 | `image-registry-integration` | No | | Registry name as configured in Aqua, for example `Docker Hub` |
 | `register-compliant` | No | `false` | Register the image in Aqua only if it passes the assurance policies |
-| `scanner-args` | No | | Extra arguments for the scanner `scan` command, split on whitespace |
+| `scanner-args` | No | | Extra arguments for the scanner `scan` command, split on whitespace, for example `--checkonly --show-negligible` |
 
 ### Output
 
@@ -184,6 +193,22 @@ Server 3.19 or later.
     image-registry-integration: Docker Hub
 ```
 
+### Report without failing the pipeline
+
+`--checkonly` makes the scanner return success when the image fails an
+assurance policy. Any other scanner flag can be passed the same way.
+
+```yaml
+- uses: andreazorzetto/trivy-premium-action@v2
+  with:
+    aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
+    aqua-registry-password: ${{ secrets.AQUA_REGISTRY_PASSWORD }}
+    aqua-server: ${{ secrets.AQUA_SERVER }}
+    aqua-token: ${{ secrets.AQUA_TOKEN }}
+    scan-ref: my-app:${{ github.sha }}
+    scanner-args: --checkonly --layer-vulnerabilities
+```
+
 A complete workflow is in [examples/workflow.yml](examples/workflow.yml).
 
 ## Security
@@ -198,7 +223,7 @@ it like any other privileged dependency.
   uses: andreazorzetto/trivy-premium-action@<commit-sha> # v2.0.0
   ```
 
-* **Pin the scanner image.** `saas-latest` floats. Set `scanner-version` to a
+* **Pin the scanner image.** `latest-saas` floats. Set `scanner-version` to a
   fixed version, or `scanner-image` to a digest.
 * **Docker socket.** With `scan-local: 'true'` the scanner container is given
   the Docker socket of the runner, which is equivalent to root on that runner.

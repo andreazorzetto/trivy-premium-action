@@ -23,6 +23,8 @@ preview releases, which are withdrawn.
 
 ### Changed
 
+- The default scanner tag is `latest-saas`, the tag the Aqua documentation
+  uses. It was `saas-latest`.
 - `scan-ref` is now required. It used to default to `.`, which is not an image.
 - `format` and the boolean inputs are validated. Unknown values fail the step.
 - `format: json` writes `aqua-results.json` by default. It used to print JSON

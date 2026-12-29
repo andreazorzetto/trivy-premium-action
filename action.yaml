@@ -26,7 +26,7 @@ inputs:
   scanner-version:
     description: 'Tag of registry.aquasec.com/scanner to run. Ignored when scanner-image is set'
     required: false
-    default: 'saas-latest'
+    default: 'latest-saas'
   scanner-image:
     description: 'Full scanner image reference, for pinning by digest or using a mirror (e.g., registry.aquasec.com/scanner@sha256:...). Overrides scanner-version'
     required: false

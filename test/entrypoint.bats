@@ -42,7 +42,7 @@ lacks_text() {
 @test "defaults: local scan of the image with the text report" {
   run "${REPO_ROOT}/entrypoint.sh"
   [ "$status" -eq 0 ]
-  [[ "$(docker_args)" == "run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE} -w ${GITHUB_WORKSPACE} registry.aquasec.com/scanner:saas-latest scan -H https://aqua.example.test -A unit-test-token --local --text my-app:1.2.3 " ]]
+  [[ "$(docker_args)" == "run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE} -w ${GITHUB_WORKSPACE} registry.aquasec.com/scanner:latest-saas scan -H https://aqua.example.test -A unit-test-token --text --local my-app:1.2.3 " ]]
 }
 
 @test "the scanner token never appears in the job log" {
@@ -64,6 +64,12 @@ lacks_text() {
   has_arg "--registry"
   has_arg "Docker Hub"
   has_arg "--register-compliant"
+}
+
+@test "a registry scan passes the image as the last argument, without --local" {
+  SCAN_LOCAL=false IMAGE_REGISTRY_INTEGRATION="Docker Hub" run "${REPO_ROOT}/entrypoint.sh"
+  [ "$status" -eq 0 ]
+  [[ "$(docker_args)" == *"--registry Docker Hub --text my-app:1.2.3 " ]]
 }
 
 @test "scanner-version selects the image tag" {
@@ -172,7 +178,7 @@ lacks_text() {
 }
 
 @test "a scan-ref that looks like an option is rejected" {
-  INPUT_SCAN_REF="--no-verify" run "${REPO_ROOT}/entrypoint.sh"
+  INPUT_SCAN_REF="--checkonly" run "${REPO_ROOT}/entrypoint.sh"
   [ "$status" -eq 2 ]
   [ ! -e "${DOCKER_STUB_LOG}" ]
 }
@@ -184,9 +190,9 @@ lacks_text() {
 }
 
 @test "scanner-args are appended before the scan target" {
-  SCANNER_ARGS="--no-verify --show-negligible" run "${REPO_ROOT}/entrypoint.sh"
+  SCANNER_ARGS="--checkonly --show-negligible" run "${REPO_ROOT}/entrypoint.sh"
   [ "$status" -eq 0 ]
-  [[ "$(docker_args)" == *"--text --no-verify --show-negligible my-app:1.2.3 " ]]
+  [[ "$(docker_args)" == *"--text --checkonly --show-negligible --local my-app:1.2.3 " ]]
 }
 
 @test "the scanner exit code is returned unchanged" {

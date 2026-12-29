@@ -34,7 +34,7 @@ Scanner" step, and `entrypoint.sh` turns it into a scanner flag.
 | `aqua-token` | `AQUA_TOKEN` | `-A` |
 | `scanner-version` | `SCANNER_VERSION` | image tag |
 | `scanner-image` | `SCANNER_IMAGE` | whole image reference |
-| `scan-local` | `SCAN_LOCAL` | `--local`, and the Docker socket mount |
+| `scan-local` | `SCAN_LOCAL` | `--local` directly before the image, and the Docker socket mount |
 | `image-registry-integration` | `IMAGE_REGISTRY_INTEGRATION` | `--registry` |
 | `register-compliant` | `REGISTER_COMPLIANT` | `--register-compliant` |
 | `format`, `output` | `INPUT_FORMAT`, `INPUT_OUTPUT` | `--jsonfile`, `--sarif --sariffile`, `--html --htmlfile` |
