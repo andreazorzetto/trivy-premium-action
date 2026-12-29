@@ -134,6 +134,11 @@ Regional endpoints:
 
 ## Examples
 
+A complete working repository is at
+[andreazorzetto/trivy-premium-example-actions](https://github.com/andreazorzetto/trivy-premium-example-actions).
+It builds an image and scans it with this action, and shows the same scan with
+the scanner image and the scanner binary for comparison.
+
 ### Register only compliant images
 
 ```yaml
