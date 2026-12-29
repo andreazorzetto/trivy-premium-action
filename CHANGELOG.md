@@ -50,7 +50,7 @@ preview releases.
   `scan-local` is `true`.
 - Third-party actions are pinned to commit SHAs.
 
-## 1.x - withdrawn
+## [1.x] - withdrawn
 
 Versions 1.0.0 and 1.0.1 were preview releases. They have been withdrawn and
 the `v1` tags no longer exist. Use `v2`.
