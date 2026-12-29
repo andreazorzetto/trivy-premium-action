@@ -1,0 +1,47 @@
+# Example: build an image, scan it with Aqua, show the results in the GitHub
+# Security tab, and push only when the scan passed.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+env:
+  IMAGE_NAME: my-organization/my-app
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --tag "${IMAGE_NAME}:${GITHUB_SHA}" .
+
+      # Pin to a commit SHA from the releases page in real pipelines.
+      - name: Scan with Aqua Security
+        uses: andreazorzetto/trivy-premium-action@v2
+        with:
+          aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
+          aqua-registry-password: ${{ secrets.AQUA_REGISTRY_PASSWORD }}
+          aqua-server: ${{ secrets.AQUA_SERVER }}
+          aqua-token: ${{ secrets.AQUA_TOKEN }}
+          scan-ref: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          image-registry-integration: Docker Hub
+          register-compliant: 'true'
+          format: sarif
+          sarif-category: my-app
+
+      # Runs only when the scan step passed.
+      - name: Push the image
+        if: ${{ github.event_name == 'push' }}
+        run: docker push "${IMAGE_NAME}:${GITHUB_SHA}"

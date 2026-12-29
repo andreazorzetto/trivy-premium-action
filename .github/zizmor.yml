@@ -1,0 +1,4 @@
+rules:
+  # The workflows test the action from the same checkout with "uses: ./".
+  self-repository:
+    disable: true

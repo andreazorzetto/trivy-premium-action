@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Stub docker for unit tests: records its arguments, one per line, and exits
+# with DOCKER_STUB_EXIT (default 0). It never contacts a Docker daemon.
+printf '%s\n' "$@" >"${DOCKER_STUB_LOG:?DOCKER_STUB_LOG is not set}"
+exit "${DOCKER_STUB_EXIT:-0}"

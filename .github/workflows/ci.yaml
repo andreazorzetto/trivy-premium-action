@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      require-e2e:
+        description: 'Fail when the end-to-end credentials are missing, in place of skipping'
+        type: boolean
+        default: false
+    secrets:
+      AQUA_REGISTRY_USERNAME:
+        required: false
+      AQUA_REGISTRY_PASSWORD:
+        required: false
+      AQUA_SERVER:
+        required: false
+      AQUA_TOKEN:
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: shellcheck
+        run: make shellcheck
+
+      - name: actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -color
+
+      - name: zizmor
+        run: pipx run zizmor==1.33.1 --offline .
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install bats
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends bats
+
+      - name: Run unit tests
+        run: make test
+
+  # Runs the action itself against a live Aqua tenant. Pull requests never run
+  # it, so secrets are not exposed to untrusted code.
+  e2e:
+    name: End-to-end
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: [lint, unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      E2E_IMAGE: e2e-test-app:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for credentials
+        id: creds
+        env:
+          REQUIRED: ${{ inputs.require-e2e || false }}
+          AQUA_REGISTRY_USERNAME: ${{ secrets.AQUA_REGISTRY_USERNAME }}
+          AQUA_REGISTRY_PASSWORD: ${{ secrets.AQUA_REGISTRY_PASSWORD }}
+          AQUA_TOKEN: ${{ secrets.AQUA_TOKEN }}
+        run: |
+          if [ -n "${AQUA_REGISTRY_USERNAME}" ] && [ -n "${AQUA_REGISTRY_PASSWORD}" ] && [ -n "${AQUA_TOKEN}" ]; then
+            echo "available=true" >>"${GITHUB_OUTPUT}"
+          elif [ "${REQUIRED}" = "true" ]; then
+            echo "::error::End-to-end credentials are missing. Set the AQUA_REGISTRY_USERNAME, AQUA_REGISTRY_PASSWORD and AQUA_TOKEN secrets."
+            exit 1
+          else
+            echo "::warning::End-to-end credentials are missing, skipping the live scans."
+          fi
+
+      - name: Build the test image
+        if: ${{ steps.creds.outputs.available == 'true' }}
+        run: docker build --tag "${E2E_IMAGE}" test/fixtures/app
+
+      # The scan result depends on the policies of the tenant, so a failed
+      # policy check is tolerated here. The next step checks the report.
+      - name: Scan the local image (SARIF)
+        id: local
+        if: ${{ steps.creds.outputs.available == 'true' }}
+        continue-on-error: true
+        uses: ./
+        with:
+          aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
+          aqua-registry-password: ${{ secrets.AQUA_REGISTRY_PASSWORD }}
+          aqua-server: ${{ secrets.AQUA_SERVER || 'https://console.cloud.aquasec.com' }}
+          aqua-token: ${{ secrets.AQUA_TOKEN }}
+          scan-ref: ${{ env.E2E_IMAGE }}
+          format: sarif
+          output: reports/local.sarif
+          upload-sarif: 'false'
+
+      - name: Check the SARIF report
+        if: ${{ steps.creds.outputs.available == 'true' }}
+        env:
+          REPORT: ${{ steps.local.outputs.report }}
+        run: |
+          test "${REPORT}" = "${GITHUB_WORKSPACE}/reports/local.sarif"
+          test -s "${REPORT}"
+          jq --exit-status '.version == "2.1.0" and (.runs[0].results | type == "array")' "${REPORT}"
+
+      - name: Scan a registry image (JSON)
+        id: registry
+        if: ${{ steps.creds.outputs.available == 'true' }}
+        continue-on-error: true
+        uses: ./
+        with:
+          aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
+          aqua-registry-password: ${{ secrets.AQUA_REGISTRY_PASSWORD }}
+          aqua-server: ${{ secrets.AQUA_SERVER || 'https://console.cloud.aquasec.com' }}
+          aqua-token: ${{ secrets.AQUA_TOKEN }}
+          scan-ref: ${{ vars.E2E_REGISTRY_IMAGE || 'alpine:3.20' }}
+          scan-local: 'false'
+          image-registry-integration: ${{ vars.E2E_REGISTRY_INTEGRATION || 'Docker Hub' }}
+          format: json
+
+      - name: Check the JSON report
+        if: ${{ steps.creds.outputs.available == 'true' }}
+        env:
+          REPORT: ${{ steps.registry.outputs.report }}
+        run: |
+          test "${REPORT}" = "${GITHUB_WORKSPACE}/aqua-results.json"
+          test -s "${REPORT}"
+          jq --exit-status 'has("image") and has("resources")' "${REPORT}"
+
+      - name: Check the registry credentials were removed
+        if: ${{ steps.creds.outputs.available == 'true' }}
+        run: |
+          if grep --quiet 'registry.aquasec.com' "${HOME}/.docker/config.json" 2>/dev/null; then
+            echo "::error::Registry credentials are still present after the action finished"
+            exit 1
+          fi

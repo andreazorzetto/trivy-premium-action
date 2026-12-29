@@ -1,0 +1,141 @@
+name: 'Aqua Security Scanner (Trivy Premium)'
+description: 'Scans container images for vulnerabilities with Aqua Security Scanner (Trivy Premium)'
+author: 'Andrea Zorzetto'
+
+branding:
+  icon: 'droplet'
+  color: 'white'
+
+inputs:
+  # Authentication
+  aqua-registry-username:
+    description: 'Username for the registry that hosts the scanner image (registry.aquasec.com)'
+    required: true
+  aqua-registry-password:
+    description: 'Password for the registry that hosts the scanner image (registry.aquasec.com)'
+    required: true
+  aqua-server:
+    description: 'Aqua SaaS platform URL (e.g., https://eu-1.console.cloud.aquasec.com)'
+    required: false
+    default: 'https://console.cloud.aquasec.com'
+  aqua-token:
+    description: 'Scanner token for Aqua SaaS authentication'
+    required: true
+
+  # Scanner image
+  scanner-version:
+    description: 'Tag of registry.aquasec.com/scanner to run. Ignored when scanner-image is set'
+    required: false
+    default: 'saas-latest'
+  scanner-image:
+    description: 'Full scanner image reference, for pinning by digest or using a mirror (e.g., registry.aquasec.com/scanner@sha256:...). Overrides scanner-version'
+    required: false
+    default: ''
+  scanner-registry:
+    description: 'Registry to log in to before pulling the scanner image'
+    required: false
+    default: 'registry.aquasec.com'
+
+  # Scan behaviour
+  scan-ref:
+    description: 'Image to scan (e.g., my-app:1.2.3)'
+    required: true
+  scan-local:
+    description: 'Scan an image from the local Docker daemon (built in this job, not yet pushed). Mounts the Docker socket into the scanner container'
+    required: false
+    default: 'true'
+  image-registry-integration:
+    description: 'Registry name as configured in Aqua integrations (e.g., "Docker Hub")'
+    required: false
+    default: ''
+  register-compliant:
+    description: 'Register the image in Aqua only if it complies with the assurance policies'
+    required: false
+    default: 'false'
+  scanner-args:
+    description: 'Extra arguments appended to the scanner "scan" command, split on whitespace'
+    required: false
+    default: ''
+
+  # Output
+  format:
+    description: 'Report format: table, json, sarif or html. The text report is always printed to the job log'
+    required: false
+    default: 'table'
+  output:
+    description: 'Report file path inside the workspace. Defaults to aqua-results.<format>'
+    required: false
+    default: ''
+  upload-sarif:
+    description: 'Upload the SARIF report to GitHub code scanning (only when format is sarif). Needs the security-events: write permission'
+    required: false
+    default: 'true'
+  sarif-category:
+    description: 'Code scanning category for the SARIF upload. Set a distinct value per image when one workflow scans several'
+    required: false
+    default: ''
+
+outputs:
+  report:
+    description: 'Absolute path of the report file. Empty when format is table'
+    value: ${{ steps.scan.outputs.report }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Log in to the scanner registry
+      shell: bash
+      env:
+        SCANNER_REGISTRY: ${{ inputs.scanner-registry }}
+        REGISTRY_USERNAME: ${{ inputs.aqua-registry-username }}
+        REGISTRY_PASSWORD: ${{ inputs.aqua-registry-password }}
+      run: |
+        printf '%s' "${REGISTRY_PASSWORD}" |
+          docker login "${SCANNER_REGISTRY}" --username "${REGISTRY_USERNAME}" --password-stdin
+
+    - name: Run Aqua Scanner
+      id: scan
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        AQUA_SERVER: ${{ inputs.aqua-server }}
+        AQUA_TOKEN: ${{ inputs.aqua-token }}
+        SCANNER_VERSION: ${{ inputs.scanner-version }}
+        SCANNER_IMAGE: ${{ inputs.scanner-image }}
+        SCANNER_ARGS: ${{ inputs.scanner-args }}
+        IMAGE_REGISTRY_INTEGRATION: ${{ inputs.image-registry-integration }}
+        REGISTER_COMPLIANT: ${{ inputs.register-compliant }}
+        SCAN_LOCAL: ${{ inputs.scan-local }}
+        INPUT_SCAN_REF: ${{ inputs.scan-ref }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+      run: '"${ACTION_PATH}/entrypoint.sh"'
+
+    - name: Log out of the scanner registry
+      if: ${{ always() }}
+      shell: bash
+      env:
+        SCANNER_REGISTRY: ${{ inputs.scanner-registry }}
+      run: docker logout "${SCANNER_REGISTRY}" || true
+
+    # Runs when the scan step failed too: a failed policy check is when the
+    # findings matter most.
+    - name: Check for a SARIF report
+      id: sarif
+      if: ${{ !cancelled() && inputs.format == 'sarif' && inputs.upload-sarif == 'true' }}
+      shell: bash
+      env:
+        REPORT: ${{ steps.scan.outputs.report }}
+      run: |
+        if [ -n "${REPORT}" ] && [ -s "${REPORT}" ]; then
+          echo "found=true" >>"${GITHUB_OUTPUT}"
+        else
+          echo "::warning title=Aqua scanner::No SARIF report was produced, skipping the upload"
+        fi
+
+    - name: Upload SARIF to GitHub code scanning
+      if: ${{ !cancelled() && steps.sarif.outputs.found == 'true' }}
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.scan.outputs.report }}
+        category: ${{ inputs.sarif-category }}
