@@ -14,7 +14,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [2.0.0] - 2026-12-29
 
-First release.
+First release with automated tests and a release pipeline. It replaces the 1.x
+preview releases.
 
 ### Added
 
@@ -48,6 +49,11 @@ First release.
 - The Docker socket is mounted into the scanner container only when
   `scan-local` is `true`.
 - Third-party actions are pinned to commit SHAs.
+
+## 1.x - withdrawn
+
+Versions 1.0.0 and 1.0.1 were preview releases. They have been withdrawn and
+the `v1` tags no longer exist. Use `v2`.
 
 [2.1.0]: https://github.com/andreazorzetto/trivy-premium-action/releases/tag/v2.1.0
 [2.0.0]: https://github.com/andreazorzetto/trivy-premium-action/releases/tag/v2.0.0
