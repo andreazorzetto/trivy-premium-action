@@ -105,12 +105,12 @@ jobs:
         if: ${{ steps.creds.outputs.available == 'true' }}
         run: docker build --tag "${E2E_IMAGE}" test/fixtures/app
 
-      # The scan result depends on the policies of the tenant, so a failed
-      # policy check is tolerated here. The next step checks the report.
+      # The policies of the tenant are not under test here, so --checkonly makes
+      # the scanner return success when the image fails one. The next step
+      # checks the report.
       - name: Scan the local image (SARIF)
         id: local
         if: ${{ steps.creds.outputs.available == 'true' }}
-        continue-on-error: true
         uses: ./
         with:
           aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
@@ -121,6 +121,7 @@ jobs:
           format: sarif
           output: reports/local.sarif
           upload-sarif: 'false'
+          scanner-args: --checkonly
 
       - name: Check the SARIF report
         if: ${{ steps.creds.outputs.available == 'true' }}
@@ -134,7 +135,6 @@ jobs:
       - name: Scan a registry image (JSON)
         id: registry
         if: ${{ steps.creds.outputs.available == 'true' }}
-        continue-on-error: true
         uses: ./
         with:
           aqua-registry-username: ${{ secrets.AQUA_REGISTRY_USERNAME }}
@@ -145,6 +145,7 @@ jobs:
           scan-local: 'false'
           image-registry-integration: ${{ vars.E2E_REGISTRY_INTEGRATION || 'Docker Hub' }}
           format: json
+          scanner-args: --checkonly
 
       - name: Check the JSON report
         if: ${{ steps.creds.outputs.available == 'true' }}
