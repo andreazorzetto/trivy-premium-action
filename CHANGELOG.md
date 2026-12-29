@@ -10,8 +10,7 @@ project follows [Semantic Versioning](https://semver.org/).
 
 - Self-hosted Aqua: `aqua-username` and `aqua-password` inputs authenticate
   the scanner with a user that has the Scanner role, instead of `aqua-token`.
-  Set one method or the other. This mode is covered by unit tests and has not
-  been run in the end-to-end tests, which use Aqua SaaS.
+  Set one method or the other.
 
 ## [2.0.0] - 2026-12-29
 

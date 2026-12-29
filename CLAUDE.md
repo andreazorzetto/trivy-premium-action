@@ -112,8 +112,8 @@ defaults needs a new major version.
 
 - Container images only.
 - Aqua SaaS with a scanner token, or self-hosted Aqua with a username and
-  password. The self-hosted mode has unit tests only: the end-to-end job runs
-  against Aqua SaaS.
+  password. The self-hosted mode has unit tests and was verified by hand; the
+  end-to-end job runs against Aqua SaaS only.
 - Linux runners with Docker.
 - SARIF upload needs `security-events: write` on the calling job and code
   scanning available on the repository.

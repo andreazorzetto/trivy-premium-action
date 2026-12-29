@@ -226,7 +226,7 @@ version.
     aqua-server: https://aqua.example.com:8080
     aqua-username: ${{ secrets.AQUA_USERNAME }}
     aqua-password: ${{ secrets.AQUA_PASSWORD }}
-    scanner-version: '2022.4'
+    scanner-version: '2022.4' # the scanner tag for your server version
     scan-ref: my-app:${{ github.sha }}
 ```
 
@@ -235,8 +235,9 @@ version.
 * If the server certificate is not trusted by the scanner image, either add
   `scanner-args: --no-verify` to skip TLS verification, or build a scanner
   image that includes your certificate authority and set `scanner-image`.
-* The unit tests cover this mode. The end-to-end tests of this repository run
-  against Aqua SaaS only.
+* This mode was verified by hand against a self-hosted server with a
+  self-signed certificate, using `--no-verify`. The automated end-to-end tests
+  of this repository run against Aqua SaaS only.
 
 A complete workflow is in [examples/workflow.yml](examples/workflow.yml).
 
